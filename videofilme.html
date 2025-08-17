@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎬 Videofilm-Katalog</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Meine Filme">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <style>
+    :root { --bg:#0f1115; --card:#171a21; --muted:#9aa3b2; --text:#e6e9ef; --border:#262b36; --accent:#3b82f6; --accent-2:#22c55e; --danger:#ef4444; --warn:#f59e0b; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:16px; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; }
+    h1 { margin:0 0 14px; text-align:center; }
+    .grid { display:grid; grid-template-columns:1fr; gap:14px; }
+    @media(min-width:980px){ .grid{grid-template-columns:1.2fr .8fr;} }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px; box-shadow:0 4px 16px rgba(0,0,0,.35); }
+    label { display:block; font-size:12px; color:var(--muted); margin:4px 0 6px; }
+    input, button { width:100%; padding:12px; border-radius:12px; border:1px solid var(--border); background:#0e1117; color:var(--text); }
+    input:focus { outline:2px solid color-mix(in srgb, var(--accent) 50%, transparent); border-color:var(--accent); }
+    .row-3 { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; }
+    .row-2 { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; }
+    .row-1 { display:grid; grid-template-columns:1fr; gap:10px; }
+    @media(max-width:720px){ .row-3, .row-2 { grid-template-columns:1fr; } }
+    .btn { cursor:pointer; font-weight:700; }
+    .btn.primary{ background:var(--accent); border-color:var(--accent); color:white; }
+    .btn.success{ background:var(--accent-2); border-color:var(--accent-2); color:#051; }
+    .btn.ghost{ background:#0e1117; }
+    .btn.danger{ background:var(--danger); border-color:var(--danger); }
+    .actions-3{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; }
+    .actions-2{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; }
+    table{ width:100%; border-collapse:collapse; }
+    thead th{ position:sticky; top:0; background:#10141b; border-bottom:1px solid var(--border); padding:10px; text-align:left; }
+    tbody td{ border-bottom:1px solid var(--border); padding:10px; }
+    tbody tr:nth-child(odd){ background:#0f131a; }
+    tbody tr:hover{ background:#141925; }
+    .table-buttons{ display:flex; gap:8px; }
+    .hint{ font-size:12px; color:var(--muted); margin-top:8px; }
+    #scannerArea{ display:none; position:fixed; inset:0; background:rgba(0,0,0,.88); z-index:1000; align-items:center; justify-content:center; flex-direction:column; }
+    #scannerViewport{ width:94%; max-width:680px; aspect-ratio:16/9; background:#000; border:2px solid #fff; border-radius:16px; overflow:hidden; }
+    #scannerControls{ margin-top:12px; display:flex; gap:10px; }
+  </style>
+  <script src="https://unpkg.com/@ericblade/quagga2/dist/quagga.js"></script>
+</head>
+<body>
+  <h1>🎬 Videofilm‑Katalog</h1>
+  <div class="grid">
+    <section class="card">
+      <div class="row-3">
+        <div><label for="title">Titel *</label><input id="title" placeholder="z.B. Inception" required></div>
+        <div><label for="genre">Genre</label><input id="genre" placeholder="z.B. Sci‑Fi"></div>
+        <div><label for="year">Jahr</label><input id="year" inputmode="numeric" pattern="\\d{4}" placeholder="2010"></div>
+      </div>
+      <div class="row-3">
+        <div><label for="actors">Hauptdarsteller</label><input id="actors" placeholder="DiCaprio, Page"></div>
+        <div><label for="release">Erscheinungsdatum</label><input id="release" type="date"></div>
+        <div><label for="music">Musik komponiert von</label><input id="music" placeholder="Hans Zimmer"></div>
+      </div>
+      <div class="row-3">
+        <div><label for="length">Filmlänge</label><input id="length" placeholder="148 Min"></div>
+        <div><label for="location">Drehort / Land</label><input id="location" placeholder="USA, UK"></div>
+        <div><label for="barcode">Barcode (EAN/UPC)</label><input id="barcode" placeholder="Scan oder manuell"></div>
+      </div>
+      <div class="actions-3" style="margin-top:10px">
+        <button id="btnScan" class="btn ghost">📷 Barcode scannen</button>
+        <button id="btnOmdb" class="btn primary">📥 OMDb (Titel)</button>
+        <button id="btnAdd" class="btn success">➕ Hinzufügen</button>
+      </div>
+      <div class="hint">OMDb füllt Genre, Jahr, Darsteller, Laufzeit, Länder. Du kannst alles anpassen, bevor du speicherst.</div>
+    </section>
+    <section class="card">
+      <div class="row-1">
+        <input id="search" placeholder="🔍 Suche in allen Feldern (Titel, Genre, Darsteller, Barcode ...)" />
+        <div class="actions-2">
+          <button id="btnExportCSV" class="btn ghost">📤 CSV Export</button>
+          <button id="btnExportJSON" class="btn ghost">🧩 JSON Export</button>
+        </div>
+        <div class="actions-2">
+          <label class="btn ghost" style="text-align:center; display:block; cursor:pointer;">
+            📥 CSV Import <input type="file" id="fileImportCSV" accept=".csv" style="display:none">
+          </label>
+          <label class="btn ghost" style="text-align:center; display:block; cursor:pointer;">
+            🧩 JSON Import <input type="file" id="fileImportJSON" accept=".json,application/json" style="display:none">
+          </label>
+        </div>
+        <button id="btnClear" class="btn danger">🗑️ Alles löschen</button>
+      </div>
+    </section>
+  </div>
+  <section class="card">
+    <div style="overflow:auto; max-height:62vh;">
+      <table>
+        <thead><tr>
+          <th>Titel</th><th>Genre</th><th>Jahr</th><th>Hauptdarsteller</th>
+          <th>Erscheinungsdatum</th><th>Musik</th><th>Filmlänge</th>
+          <th>Drehort</th><th>Barcode</th><th>Aktion</th>
+        </tr></thead>
+        <tbody id="movieBody"></tbody>
+      </table>
+    </div>
+  </section>
+  <div id="scannerArea">
+    <div id="scannerViewport"></div>
+    <div id="scannerControls">
+      <button id="btnStop" class="btn ghost">Beenden</button>
+      <button id="btnTorch" class="btn ghost">🔦 Licht</button>
+    </div>
+  </div>
+<script>
+// IndexedDB
+const DB_NAME="videofilme-db"; const STORE="movies"; let db, movies=[];
+function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=e=>{const _db=e.target.result;if(!_db.objectStoreNames.contains(STORE)){const s=_db.createObjectStore(STORE,{keyPath:"id",autoIncrement:true});s.createIndex("title","title",{unique:false});}};r.onsuccess=()=>{db=r.result;res(db)};r.onerror=()=>rej(r.error);});}
+function tx(store,mode){return db.transaction(store,mode).objectStore(store);}
+function addMovieDB(m){return new Promise((res,rej)=>tx(STORE,"readwrite").add(m).onsuccess=()=>res());}
+function updateMovieDB(m){return new Promise((res,rej)=>tx(STORE,"readwrite").put(m).onsuccess=()=>res());}
+function deleteMovieDB(id){return new Promise((res,rej)=>tx(STORE,"readwrite").delete(id).onsuccess=()=>res());}
+function clearDB(){return new Promise((res,rej)=>tx(STORE,"readwrite").clear().onsuccess=()=>res());}
+function allMoviesDB(){return new Promise((res,rej)=>{const r=tx(STORE,"readonly").getAll();r.onsuccess=()=>res(r.result||[]);r.onerror=()=>rej(r.error);});}
+
+// UI
+const $=id=>document.getElementById(id);
+function rowHTML(m){return `<tr data-id="${m.id}">
+<td contenteditable="true" data-k="title">${m.title||""}</td>
+<td contenteditable="true" data-k="genre">${m.genre||""}</td>
+<td contenteditable="true" data-k="year">${m.year||""}</td>
+<td contenteditable="true" data-k="actors">${m.actors||""}</td>
+<td contenteditable="true" data-k="release">${m.release||""}</td>
+<td contenteditable="true" data-k="music">${m.music||""}</td>
+<td contenteditable="true" data-k="length">${m.length||""}</td>
+<td contenteditable="true" data-k="location">${m.location||""}</td>
+<td contenteditable="true" data-k="barcode">${m.barcode||""}</td>
+<td class="table-buttons"><button class="btn primary btn-save">Speichern</button><button class="btn danger btn-del">Löschen</button></td>
+</tr>`;}
+function render(){const q=($("search").value||"").toLowerCase();$("movieBody").innerHTML=movies.filter(m=>Object.values(m).join(" ").toLowerCase().includes(q)).map(rowHTML).join("");}
+
+// Actions
+async function addMovie(){const m={title:$("title").value.trim(),genre:$("genre").value.trim(),year:$("year").value.trim(),actors:$("actors").value.trim(),release:$("release").value,music:$("music").value.trim(),length:$("length").value.trim(),location:$("location").value.trim(),barcode:$("barcode").value.trim()};if(!m.title){alert("Bitte Titel eingeben!");return;}await addMovieDB(m);movies=await allMoviesDB();render();["title","genre","year","actors","release","music","length","location","barcode"].forEach(id=>$(id).value="");}
+async function onTableClick(e){const tr=e.target.closest("tr"); if(!tr) return; const id=Number(tr.dataset.id);if(e.target.classList.contains("btn-del")){if(!confirm("Diesen Film wirklich löschen?"))return;await deleteMovieDB(id);movies=await allMoviesDB();render();} else if(e.target.classList.contains("btn-save")){const updated={id};tr.querySelectorAll("[data-k]").forEach(td=>updated[td.dataset.k]=td.innerText.trim());await updateMovieDB(updated);movies=await allMoviesDB();render();}}
+
+// Export/Import
+function toCSV(rows){const headers=["Titel","Genre","Jahr","Hauptdarsteller","Erscheinungsdatum","Musik","Filmlänge","Drehort","Barcode"];const recs=rows.map(m=>[m.title,m.genre,m.year,m.actors,m.release,m.music,m.length,m.location,m.barcode]);return [headers,...recs].map(r=>r.map(v=>`"${(v??"").toString().replace(/"/g,'""')}"`).join(",")).join("\\n");}
+function download(name,blob){const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);}
+function exportCSV(){download("videofilme.csv",new Blob([toCSV(movies)],{type:"text/csv;charset=utf-8;"}));}
+function exportJSON(){download("videofilme.json",new Blob([JSON.stringify(movies,null,2)],{type:"application/json"}));}
+function parseCSV(text){const lines=text.split(/\\r?\\n/).filter(l=>l.trim().length);if(!lines.length)return[];lines.shift();const out=[];for(const line of lines){let cur="",inQ=false;const cols=[];for(let i=0;i<line.length;i++){const ch=line[i];if(ch=='"'){if(inQ&&line[i+1]=='"'){cur+='"';i++;}else inQ=!inQ;} else if(ch==","&&!inQ){cols.push(cur);cur="";} else {cur+=ch;}}cols.push(cur);const [title,genre,year,actors,release,music,length,location,barcode]=cols.map(s=>s.trim());out.push({title,genre,year,actors,release,music,length,location,barcode});}return out;}
+async function importCSV(file){const text=await file.text();const rows=parseCSV(text);for(const r of rows){await addMovieDB(r);}movies=await allMoviesDB();render();}
+async function importJSON(file){const text=await file.text();let data=[];try{data=JSON.parse(text);}catch{alert("Ungültige JSON-Datei");return;}if(!Array.isArray(data)){alert("JSON muss ein Array von Filmen sein.");return;}for(const r of data){const {id,...rest}=r;await addMovieDB(rest);}movies=await allMoviesDB();render();}
+
+// OMDb
+const OMDB_KEY="dbe8f041";
+async function fetchOMDb(){const title=$("title").value.trim();if(!title){alert("Bitte zuerst einen Filmtitel eingeben!");return;}try{const url=`https://www.omdbapi.com/?t=${encodeURIComponent(title)}&apikey=${OMDB_KEY}&plot=short`;const res=await fetch(url);const data=await res.json();if(data.Response!=="True"){alert("Film nicht gefunden.");return;}$("genre").value=(data.Genre&&data.Genre!=="N/A")?data.Genre:"";$("year").value=(data.Year&&data.Year!=="N/A")?data.Year:"";$("actors").value=(data.Actors&&data.Actors!=="N/A")?data.Actors:"";$("length").value=(data.Runtime&&data.Runtime!=="N/A")?data.Runtime:"";$("location").value=(data.Country&&data.Country!=="N/A")?data.Country:"";if(data.Released&&data.Released!=="N/A"){const d=new Date(data.Released);if(!isNaN(d))$("release").value=d.toISOString().slice(0,10);}$("music").value=(data.Writer&&data.Writer!=="N/A")?data.Writer:(data.Director||"");}catch(e){console.error(e);alert("OMDb-Abfrage fehlgeschlagen.");}}
+
+// Barcode (Quagga2)
+let torchOn=false;
+function startScanner(){const area=$("scannerArea");const viewport=$("scannerViewport");area.style.display="flex";Quagga.init({inputStream:{type:"LiveStream",target:viewport,constraints:{facingMode:"environment"}},decoder:{readers:["ean_reader","ean_8_reader","upc_reader","upc_e_reader"]},locate:true},(err)=>{if(err){console.error(err);alert("Kamera konnte nicht gestartet werden.");stopScanner();return;}Quagga.start();});Quagga.onDetected(onDetectedOnce);}
+function onDetectedOnce(result){if(!result||!result.codeResult)return;$("barcode").value=result.codeResult.code;stopScanner();}
+function stopScanner(){try{Quagga.offDetected(onDetectedOnce);}catch{}try{Quagga.stop();}catch{}$("scannerArea").style.display="none";}
+async function toggleTorch(){const track=Quagga.CameraAccess.getActiveTrack();if(!track){alert("Keine aktive Kamera.");return;}try{torchOn=!torchOn;await track.applyConstraints({advanced:[{torch:torchOn}]});}catch(_){alert("Taschenlampe wird nicht unterstützt.");}}
+
+// Service Worker
+async function registerSW(){if("serviceWorker" in navigator){try{await navigator.serviceWorker.register("service-worker.js");}catch(e){console.log("SW fehlgeschlagen",e);}}}
+
+// Boot
+(async function init(){await registerSW();await openDB();movies=await allMoviesDB();render();$("btnAdd").addEventListener("click",addMovie);$("movieBody").addEventListener("click",onTableClick);$("search").addEventListener("input",render);$("btnOmdb").addEventListener("click",fetchOMDb);$("btnScan").addEventListener("click",startScanner);$("btnStop").addEventListener("click",stopScanner);$("btnTorch").addEventListener("click",toggleTorch);$("btnExportCSV").addEventListener("click",()=>exportCSV());$("btnExportJSON").addEventListener("click",()=>exportJSON());$("fileImportCSV").addEventListener("change",e=>importCSV(e.target.files[0]));$("fileImportJSON").addEventListener("change",e=>importJSON(e.target.files[0]));$("btnClear").addEventListener("click",async()=>{if(confirm("Wirklich ALLE Filme löschen?")){await clearDB();movies=[];render();}});})();</script>
+</body>
+</html>
